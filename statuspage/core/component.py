@@ -28,6 +28,7 @@ class Component(object):
     self._group_id = None
     self._updated_at = None
     self._description = None
+    self._automation_email = None
     
   @property
   def id(self):
@@ -77,6 +78,14 @@ class Component(object):
   def description(self, value):
     self._description = value
   
+  @property
+  def automation_email(self):
+    return self._automation_email
+  
+  @automation_email.setter
+  def automation_email(self, value):
+    self._automation_email = value
+  
   @staticmethod
   def fromName(component_name):
     component_list = Component.list()
@@ -93,6 +102,8 @@ class Component(object):
     component.description = component_dict['description']
     component.status = component_dict['status']
     component.group_id = component_dict['group_id']
+    if 'automation_email' in component_dict:
+      component.automation_email = component_dict['automation_email']
     # component.created_at = component_dict['created_at']
     # component.updated-at = component_dict['updated_at']
     return component
@@ -116,16 +127,19 @@ class Component(object):
     data = {
             'component' : {
                 'name': self.name,
-                'description': self.description,
-                'group_id' : self.group_id
+                'description': self.description
                 }
            }
+    if self.group_id:
+        data['group_id'] = self.group_id
     try:
       response = postUrl(url, data)
       assert(response.status_code == 201)
       self.status = response.json()['status']
       self.position = response.json()['position']
       self.id = response.json()['id']
+      if 'automation_email' in response.json():
+        self.automation_email = response.json()['automation_email']
     except AssertionError as e:
       raise ValueError("Could not create Component. Returned status code {}. Content: {}".format(response.status_code, response.content))
 
@@ -151,3 +165,25 @@ class Component(object):
       assert(response.status_code == 204)
     except AssertionError as e:
       raise ValueError("Could not delete Component. Returned status code {}. Content: {}".format(response.status_code, response.content))
+
+  def assign_page_access_groups(self, page_access_group_ids):
+    # url format : POST /pages/[page_id]/components/[component_id]/page_access_groups.json
+    url = 'https://{}/pages/{}/components/{}/page_access_groups.json'.format(settings.SITE_HOST, settings.PAGE_ID, self.id)
+    data = {
+            'page_access_group_ids' : page_access_group_ids
+           }
+    try:
+      response = postUrl(url, data)
+      assert(response.status_code == 200)
+    except AssertionError as e:
+      raise ValueError("Could not assign Page Access Groups to Component. Returned status code {}. Content: {}".format(response.status_code, response.content))
+
+  def remove_all_page_access_groups(self):
+    # url = DELETE /pages/[page_id]/components/[component_id]/page_access_groups.json
+    url = 'https://{}/pages/{}/components/{}/page_access_groups.json'.format(settings.SITE_HOST, settings.PAGE_ID, self.id)
+    try:
+      response = deleteUrl(url)
+      assert(response.status_code == 200)
+    except AssertionError as e:
+      raise ValueError("Could not remove all Page Access Groups from Component. Returned status code {}. Content: {}".format(response.status_code, response.content))
+
